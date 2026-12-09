@@ -46,8 +46,45 @@ interface BuiltinCli {
   buildArgs(ctx: CliCallContext): string[];
 }
 
+/**
+ * Why a model id can't be passed to a CLI, or undefined when it can.
+ *
+ * The model id is whatever follows the first ':' in a caller's
+ * `provider:model`, and tool callers can be steered by the text being
+ * brainstormed. An id that starts with '-' would be parsed as one of the
+ * CLI's own flags (`qwen:--yolo` turns on Qwen Code's auto-approve mode).
+ * Whitespace and control characters never occur in a real model id.
+ */
+export function modelIdProblem(id: string): string | undefined {
+  if (id.startsWith("-")) return "it starts with '-'";
+  if (/[\s\u0000-\u001f\u007f]/.test(id)) {
+    return "it contains whitespace or control characters";
+  }
+  return undefined;
+}
+
+export function assertSafeModelId(id: string, context: string): void {
+  const problem = modelIdProblem(id);
+  if (problem) {
+    throw new Error(`Refusing model id ${JSON.stringify(id)} in "${context}": ${problem}.`);
+  }
+}
+
 function modelFlag(flag: string, model?: string): string[] {
-  return model ? [flag, model] : [];
+  if (!model) return [];
+  // resolveModel already refuses these; checked again here because this is
+  // the line that puts the id into argv.
+  assertSafeModelId(model, flag);
+  return [flag, model];
+}
+
+/**
+ * Free text (prompt, system message) passed as its own argv entry. A value
+ * starting with '-' would be read as a flag, so it gets a leading newline,
+ * which doesn't change what the model reads.
+ */
+function argText(text: string): string {
+  return text.startsWith("-") ? `\n${text}` : text;
 }
 
 /**
@@ -55,7 +92,7 @@ function modelFlag(flag: string, model?: string): string[] {
  * user prompt instead.
  */
 function prependSystem(ctx: CliCallContext): string {
-  return ctx.system ? `${ctx.system}\n\n---\n\n${ctx.prompt}` : ctx.prompt;
+  return argText(ctx.system ? `${ctx.system}\n\n---\n\n${ctx.prompt}` : ctx.prompt);
 }
 
 export const BUILTIN_CLIS: Record<string, BuiltinCli> = {
@@ -75,7 +112,7 @@ export const BUILTIN_CLIS: Record<string, BuiltinCli> = {
       // whatever argument comes next.
       "--tools=",
       ...modelFlag("--model", ctx.model),
-      ...(ctx.system ? ["--system-prompt", ctx.system] : []),
+      ...(ctx.system ? ["--system-prompt", argText(ctx.system)] : []),
     ],
   },
 
@@ -115,7 +152,15 @@ export const BUILTIN_CLIS: Record<string, BuiltinCli> = {
     promptVia: "arg",
     verified: false,
     note: "Qwen Code (Gemini-CLI fork); flags assumed identical, verify locally",
-    buildArgs: (ctx) => [...modelFlag("-m", ctx.model), "-p", prependSystem(ctx)],
+    buildArgs: (ctx) => [
+      // Qwen's "default" mode requires approval for edits and shell commands,
+      // and nothing can approve in a non-interactive run. Named explicitly so
+      // the call never relies on what Qwen's own default happens to be.
+      "--approval-mode=default",
+      ...modelFlag("-m", ctx.model),
+      "-p",
+      prependSystem(ctx),
+    ],
   },
 
   kimi: {
@@ -282,11 +327,12 @@ function stripAnsi(text: string): string {
   return text.replace(ANSI_PATTERN, "");
 }
 
-function applyTemplate(args: string[], ctx: CliCallContext): string[] {
+export function applyTemplate(args: string[], ctx: CliCallContext): string[] {
+  if (ctx.model) assertSafeModelId(ctx.model, "{{model}}");
   const values: Record<string, string> = {
     model: ctx.model || "",
-    system: ctx.system,
-    prompt: ctx.prompt,
+    system: argText(ctx.system),
+    prompt: argText(ctx.prompt),
     outfile: ctx.outFile || "",
   };
 

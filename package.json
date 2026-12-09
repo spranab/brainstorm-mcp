@@ -1,7 +1,7 @@
 {
   "name": "brainstorm-mcp",
   "mcpName": "io.github.spranab/brainstorm-mcp",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "MCP server for multi-round AI brainstorming debates across multiple models",
   "type": "module",
   "main": "dist/index.js",
@@ -21,6 +21,7 @@
   ],
   "scripts": {
     "build": "tsc",
+    "test": "npm run build && node --test \"test/*.test.mjs\"",
     "prepublishOnly": "npm run build",
     "start": "node dist/index.js",
     "dev": "npx tsx src/index.ts"

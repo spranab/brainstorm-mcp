@@ -6,6 +6,7 @@ import {
   BUILTIN_CLIS,
   CLAUDE_CLI_BACKENDS,
   CLI_DEFAULT_MODEL,
+  assertSafeModelId,
   commandExists,
   specForAdapter,
   specForClaudeBackend,
@@ -248,14 +249,18 @@ function buildCliProvider(
  * configured explicitly. Opt out with BRAINSTORM_CLI_PROVIDERS=off, or narrow
  * to a subset with a comma-separated list of adapter ids.
  */
-function autodetectCliProviders(): void {
+/** The adapters BRAINSTORM_CLI_PROVIDERS permits, in detection order. */
+export function operatorCliAdapters(): string[] {
   const setting = (process.env.BRAINSTORM_CLI_PROVIDERS || "auto").trim();
-  if (setting.toLowerCase() === "off" || setting.toLowerCase() === "none") return;
+  if (setting.toLowerCase() === "off" || setting.toLowerCase() === "none") return [];
+  return setting.toLowerCase() === "auto"
+    ? AUTODETECT_ORDER
+    : setting.split(",").map((s) => s.trim()).filter(Boolean);
+}
 
-  const wanted =
-    setting.toLowerCase() === "auto"
-      ? AUTODETECT_ORDER
-      : setting.split(",").map((s) => s.trim()).filter(Boolean);
+function autodetectCliProviders(): void {
+  const wanted = operatorCliAdapters();
+  if (!wanted.length) return;
 
   const verified: string[] = [];
   const bestEffort: string[] = [];
@@ -397,6 +402,9 @@ export function resolveModel(identifier: string): ResolvedModel {
   if (!modelId) {
     throw new Error(`No model in "${identifier}". Use "provider:model" format.`);
   }
+  // The id can come from text a tool caller was steered by, and CLI providers
+  // pass it to a subprocess: a leading '-' would become one of that CLI's flags.
+  assertSafeModelId(modelId, identifier);
 
   const provider = getProvider(providerName);
   if (!provider) {

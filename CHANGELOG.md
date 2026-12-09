@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.1
+
+**Security fixes. Upgrade if you run 1.6.0 or later with a CLI provider, or any version with `add_provider` available to the model.**
+
+- **A model id can no longer become a CLI flag** ([GHSA-6vj9-4cg3-5q72](https://github.com/spranab/brainstorm-mcp/security/advisories/GHSA-6vj9-4cg3-5q72), 1.6.0–1.8.0). The model id in `models` or `synthesizer` (`provider:model`) went to the CLI as its own argument, so `qwen:--yolo` started Qwen Code in auto-approve mode, where the prompt could run shell commands and edit files. Model ids that start with `-` or contain whitespace or control characters are now refused, both when they are parsed and where they are put into argv. Prompt and system text passed as an argument can't be read as a flag either. Qwen Code now always runs with `--approval-mode=default`. Reported by Dmitry Sergeev ([@SergeevDmitry](https://github.com/SergeevDmitry)), found with [mcp-scanner](https://github.com/devlab-group/mcp-scanner).
+- **`add_provider` is limited by default** ([GHSA-5gvh-53pq-g68c](https://github.com/spranab/brainstorm-mcp/security/advisories/GHSA-5gvh-53pq-g68c), 1.0.0–1.8.0). A tool call could start any program (the `custom` adapter, or a `command` override; 1.6.0+) or send any environment variable as a bearer token to a URL of the caller's choosing (`baseURL` + `apiKeyEnvVar`; 1.0.0+). By default the tool now adds only an API on this machine with no key, or a built-in CLI adapter or Claude CLI backend that `BRAINSTORM_CLI_PROVIDERS` allows. The rest needs `BRAINSTORM_ALLOW_UNSAFE_ADD_PROVIDER=1`. Provider names must match `^[a-z0-9][a-z0-9_-]{0,31}$`. The tool is now annotated destructive and open-world. Providers in the config file are unaffected.
+- Tests: `npm test` (Node's built-in runner, no new dependencies).
+
 ## 1.8.0
 
 **Support for the latest models; fixes defaults that had stopped working.**
