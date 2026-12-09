@@ -1,7 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { addProvider } from "../models.js";
+import { addProvider, operatorCliAdapters } from "../models.js";
 import {
+  assertSafeModelId,
   BUILTIN_CLIS,
   CLAUDE_CLI_BACKENDS,
   commandExists,
@@ -9,12 +10,117 @@ import {
   specForClaudeBackend,
 } from "../cli.js";
 
+/**
+ * Tool arguments are untrusted: a caller can be steered by the text it is
+ * brainstorming. Without this operator switch the tool can't start an
+ * arbitrary program, send an environment variable to a URL of the caller's
+ * choosing, or send brainstorm content off the machine. The config file and
+ * env vars are the operator's and stay fully trusted.
+ */
+export const UNSAFE_ADD_PROVIDER_ENV = "BRAINSTORM_ALLOW_UNSAFE_ADD_PROVIDER";
+
+function unsafeAddProviderAllowed(): boolean {
+  return /^(1|true|yes)$/i.test(process.env[UNSAFE_ADD_PROVIDER_ENV] || "");
+}
+
+const PROVIDER_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** http(s) on this machine only, with no credentials in the URL. */
+export function isLoopbackBaseURL(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (url.username || url.password) return false;
+  return LOOPBACK_HOSTS.has(url.hostname);
+}
+
+function needsOptIn(what: string): Error {
+  return new Error(
+    `${what} is only allowed when the server is started with ${UNSAFE_ADD_PROVIDER_ENV}=1. ` +
+      "Otherwise, add this provider in brainstorm.config.json."
+  );
+}
+
+/**
+ * Check one add_provider call against the policy above. Throws with the
+ * reason when the call is refused.
+ */
+export function checkAddProvider(args: {
+  name: string;
+  kind?: "api" | "cli";
+  defaultModel: string;
+  baseURL?: string;
+  apiKeyEnvVar?: string;
+  adapter?: string;
+  backend?: string;
+  command?: string;
+  args?: string[];
+  promptVia?: "arg" | "stdin";
+}): void {
+  // Checked even with the opt-in: these reach argv and provider lookups.
+  if (!PROVIDER_NAME.test(args.name)) {
+    throw new Error(
+      `Provider name ${JSON.stringify(args.name)} must match ${PROVIDER_NAME.source}.`
+    );
+  }
+  assertSafeModelId(args.defaultModel, "defaultModel");
+
+  if (unsafeAddProviderAllowed()) return;
+
+  if (args.kind === "cli") {
+    if (args.command !== undefined) throw needsOptIn("Setting 'command'");
+    if (args.args !== undefined) throw needsOptIn("Setting 'args'");
+    if (args.promptVia !== undefined) throw needsOptIn("Setting 'promptVia'");
+
+    let adapterId: string;
+    if (args.backend) {
+      if (!CLAUDE_CLI_BACKENDS[args.backend]) {
+        throw new Error(
+          `Unknown Claude CLI backend "${args.backend}". Known: ${Object.keys(CLAUDE_CLI_BACKENDS).join(", ")}`
+        );
+      }
+      adapterId = "claude";
+    } else {
+      adapterId = args.adapter || args.name;
+      if (adapterId === "custom") throw needsOptIn("The 'custom' adapter");
+      if (!BUILTIN_CLIS[adapterId]) {
+        throw new Error(
+          `Unknown CLI adapter "${adapterId}". Built in: ${Object.keys(BUILTIN_CLIS).join(", ")}.`
+        );
+      }
+    }
+    if (!operatorCliAdapters().includes(adapterId)) {
+      throw new Error(
+        `The '${adapterId}' CLI is turned off on this server (BRAINSTORM_CLI_PROVIDERS).`
+      );
+    }
+    return;
+  }
+
+  if (args.apiKeyEnvVar !== undefined && args.apiKeyEnvVar !== "NONE") {
+    throw needsOptIn("Sending an API key ('apiKeyEnvVar')");
+  }
+  if (args.baseURL && !isLoopbackBaseURL(args.baseURL)) {
+    throw needsOptIn(
+      "A baseURL that isn't on this machine (localhost, 127.0.0.1 or [::1])"
+    );
+  }
+}
+
 export function registerAddProviderTool(server: McpServer): void {
   server.tool(
     "add_provider",
-    "Add a new AI provider for brainstorming. Supports any OpenAI-compatible API, " +
-      "or a locally installed agent CLI (kind='cli') that runs on an existing " +
-      "subscription instead of API credits.",
+    "Add a new AI provider for brainstorming: an OpenAI-compatible API on this " +
+      "machine (e.g. Ollama at http://localhost:11434/v1, no API key), or one of " +
+      "the built-in agent CLIs (kind='cli') that runs on an existing subscription " +
+      "instead of API credits. Remote URLs, API keys, custom commands and custom " +
+      `args are refused unless the server runs with ${UNSAFE_ADD_PROVIDER_ENV}=1; ` +
+      "add those providers in brainstorm.config.json instead.",
     {
       name: z
         .string()
@@ -67,7 +173,9 @@ export function registerAddProviderTool(server: McpServer): void {
         .optional()
         .describe("cli only ('custom' adapter): how the prompt reaches the CLI."),
     },
-    { destructiveHint: false },
+    // With the opt-in, a call can start a program or send a secret off the
+    // machine; hosts that honour these hints ask before running it.
+    { destructiveHint: true, openWorldHint: true },
     async ({
       name,
       kind,
@@ -81,6 +189,19 @@ export function registerAddProviderTool(server: McpServer): void {
       promptVia,
     }) => {
       try {
+        checkAddProvider({
+          name,
+          kind,
+          defaultModel,
+          baseURL,
+          apiKeyEnvVar,
+          adapter,
+          backend,
+          command,
+          args,
+          promptVia,
+        });
+
         if (kind === "cli") {
           const adapterId = backend
             ? "claude"

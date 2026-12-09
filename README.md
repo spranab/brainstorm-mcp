@@ -204,6 +204,20 @@ Env knobs:
 | `BRAINSTORM_CLI_PROVIDERS` | `auto` (default), `off`, or a comma-separated list of adapters to detect |
 | `BRAINSTORM_PREFER_CLI` | `1` — debates with no explicit `models` use only CLI providers, skipping metered APIs |
 | `BRAINSTORM_CLI_TIMEOUT_MS` | Per-call timeout for CLI providers (default 300000) |
+| `BRAINSTORM_ALLOW_UNSAFE_ADD_PROVIDER` | `1` — let the `add_provider` tool set remote URLs, API keys, custom commands and args (see Security model) |
+
+### Security model
+
+Tool arguments are untrusted: the model calling these tools can be steered by the text it is
+brainstorming. The config file and environment variables are yours and are trusted.
+
+- A model id that starts with `-` or contains whitespace is refused, so it can't become one of a
+  CLI's own flags. Qwen Code always runs with `--approval-mode=default`.
+- `add_provider` can only add an API on this machine (`localhost`, `127.0.0.1` or `[::1]`) with no
+  API key, or a built-in CLI adapter or Claude CLI backend that `BRAINSTORM_CLI_PROVIDERS` allows.
+  Remote URLs, `apiKeyEnvVar`, `command`, `args`, `promptVia` and the `custom` adapter need
+  `BRAINSTORM_ALLOW_UNSAFE_ADD_PROVIDER=1`. With it set, a tool call can start a program or send
+  an environment variable to any URL, so set it only where every tool call is reviewed.
 
 To pin a model or add a CLI that isn't built in, use the config file:
 
@@ -269,7 +283,7 @@ provider.
 | `brainstorm_respond` | Submit Claude's response in an interactive session | readOnly |
 | `brainstorm_collect` | Submit model responses in a hosted session | readOnly |
 | `list_providers` | Show configured providers, API key status, and detected CLIs | readOnly |
-| `add_provider` | Add a new API or CLI provider at runtime | non-destructive |
+| `add_provider` | Add a local API (no key) or a built-in CLI provider at runtime; more with an operator opt-in | destructive, open-world |
 
 ## Usage Examples
 
