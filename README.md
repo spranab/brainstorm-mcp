@@ -396,6 +396,39 @@ Other agent infrastructure by the same author, built to be used together:
   actions behind one hierarchical tool.
 - [mcpier](https://github.com/spranab/mcpier) — self-hosted MCP control plane
   that keeps API keys off your clients.
+- [yantrikdb-server](https://github.com/yantrikos/yantrikdb-server) —
+  cognitive memory database for AI agents: consolidation, contradiction
+  detection, and temporal decay, as a library, MCP server, or HTTP cluster.
+- [yantrikdb](https://github.com/yantrikos/yantrikdb) — embeddable cognitive
+  memory engine (Rust, with Python bindings) that powers yantrikdb-server.
+- [yantrikdb-hermes-plugin](https://github.com/yantrikos/yantrikdb-hermes-plugin)
+  — YantrikDB memory provider for NousResearch/hermes-agent, with self-tuning
+  ranking and contradiction tracking.
+- [yantrikdb-client](https://github.com/yantrikos/yantrikdb-client) — Python
+  client SDK for YantrikDB: remember, recall with retrieval reasons, and
+  contradiction handling over HTTP.
+- [langchain-yantrikdb](https://github.com/yantrikos/langchain-yantrikdb) —
+  LangChain integration for YantrikDB: a VectorStore and ChatMessageHistory
+  backed by persistent memory.
+- [yantrik-memory](https://github.com/yantrikos/yantrik-memory) —
+  framework-agnostic Python memory layer for AI agents: traits, bond
+  evolution, and a knowledge graph, powered by YantrikDB.
+- [openclaw-memory-yantrikdb](https://github.com/yantrikos/openclaw-memory-yantrikdb)
+  — OpenClaw memory-slot plugin backed by YantrikDB, with conflict-aware
+  session briefings.
+- [discord-mcp](https://github.com/spranab/discord-mcp) — run a Discord
+  server from an AI assistant, 30+ actions behind one hierarchical MCP tool.
+- [chronicler](https://github.com/yantrikos/chronicler) — self-hosted AI
+  roleplay client whose memory survives long campaigns, with privacy-scoped
+  recall for group chats.
+- [contextcache](https://github.com/spranab/contextcache) — compiles tool
+  schemas into a reusable KV cache so they don't get re-prefilled on every
+  LLM request.
+- [tier](https://github.com/yantrikos/tier) — adapts MCP tool presentation to
+  model size so small models can actually find the right tool among many.
+- [icantmarket](https://github.com/spranab/icantmarket-mcp) — marketing for
+  people who can't market: browse, ask, and review verified products from
+  inside your MCP client.
 
 ## License
 
