@@ -6,6 +6,8 @@
 [![license](https://img.shields.io/npm/l/brainstorm-mcp)](https://github.com/spranab/brainstorm-mcp/blob/main/LICENSE)
 [![IdeaCred](https://ideacred.com/api/badge/spranab/brainstorm-mcp)](https://ideacred.com/profile/spranab)
 [![Product Hunt](https://img.shields.io/badge/Product%20Hunt-Launch-orange)](https://www.producthunt.com/products/brainstorm-3?launch=brainstorm-4)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-spranab-brainstorm-mcp-ce0bfa18/badge.svg)](https://www.tensorblock.co/mcp/servers/github-spranab-brainstorm-mcp-ce0bfa18)
+
 
 Ask one model a design question and you get one confident answer, with no
 signal about which parts it is unsure of. Ask three and the disagreement is
